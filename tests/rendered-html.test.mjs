@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { register } from "node:module";
 import test from "node:test";
+
+// The built worker imports `cloudflare:workers` for optional tracing. That
+// module exists only inside the Workers runtime, so plain Node needs an empty
+// stand-in before it can load the bundle. The worker treats missing tracing as
+// "not available".
+register(
+  `data:text/javascript,${encodeURIComponent(`
+    export async function resolve(specifier, context, nextResolve) {
+      if (specifier === "cloudflare:workers") {
+        return { url: "data:text/javascript,export{}", shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    }
+  `)}`,
+);
 
 async function render(pathname = "/") {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
